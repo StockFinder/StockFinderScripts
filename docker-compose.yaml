@@ -1,5 +1,3 @@
-version: '3.9'
-
 networks:
   postgres:
     name: postgres
@@ -8,97 +6,11 @@ networks:
       config:
         - subnet: ${DOCKER_BACKEND_POSTGRESQL_NETWORK}
           gateway: ${DOCKER_BACKEND_POSTGRESQL_GATEWAY}
-  monitoring:
-    name: monitoring
-    driver: bridge
 
 services:
-  izarmicro:
-    build: ./
-    image: generic_script:latest
-    command: python3 check_shop.py IzarMicro
-
-    container_name: izarmicro
-
-    networks:
-      - postgres
-      - monitoring
-    deploy:
-      resources:
-        limits:
-          cpus: '0.25'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
-          memory: 128M
-      restart_policy:
-        condition: on-failure
-        delay: 60s
-        max_attempts: 3
-        window: 600s
-    volumes:
-      - ${IMAGES_ROOT_FOLDER}:/usr/src/StockFinderImages:rw
-    env_file:
-      - .env
-
-  neobyte:
-
-    image: generic_script:latest
-    command: python3 check_shop.py Neobyte
-
-    container_name: neobyte
-
-    networks:
-      - postgres
-      - monitoring
-    deploy:
-      resources:
-        limits:
-          cpus: '0.25'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
-          memory: 128M
-      restart_policy:
-        condition: on-failure
-        delay: 60s
-        max_attempts: 3
-        window: 600s
-    volumes:
-      - ${IMAGES_ROOT_FOLDER}:/usr/src/StockFinderImages:rw
-    env_file:
-      - .env
-
-  aussar:
-
-    image: generic_script:latest
-    command: python3 check_shop.py Aussar
-
-    container_name: aussar
-
-    networks:
-      - postgres
-      - monitoring
-    deploy:
-      resources:
-        limits:
-          cpus: '0.25'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
-          memory: 128M
-      restart_policy:
-        condition: on-failure
-        delay: 60s
-        max_attempts: 3
-        window: 600s
-    volumes:
-      - ${IMAGES_ROOT_FOLDER}:/usr/src/StockFinderImages:rw
-    env_file:
-      - .env
-      
+  # Coolmod
   coolmod:
-
+    build: ./
     image: generic_script:latest
     command: python3 check_shop.py Coolmod
 
@@ -106,7 +18,6 @@ services:
 
     networks:
       - postgres
-      - monitoring
     deploy:
       resources:
         limits:
@@ -121,146 +32,137 @@ services:
         max_attempts: 3
         window: 600s
     volumes:
-      - ${IMAGES_ROOT_FOLDER}:/usr/src/StockFinderImages:rw
+      - /opt/docker/prj_stockfinder/StockFinderWebsite/nginx_images/nginx/static/coolmod:/usr/src/app/images/coolmod
     env_file:
       - .env
       
-  casemod:
+  # neobyte:
 
-    image: generic_script:latest
-    command: python3 check_shop.py Casemod
+  #   image: generic_script:latest
+  #   command: python3 check_shop.py Neobyte
 
-    container_name: casemod
+  #   container_name: neobyte
 
-    networks:
-      - postgres
-      - monitoring
-    deploy:
-      resources:
-        limits:
-          cpus: '0.25'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
-          memory: 128M
-      restart_policy:
-        condition: on-failure
-        delay: 60s
-        max_attempts: 3
-        window: 600s
-    volumes:
-      - ${IMAGES_ROOT_FOLDER}:/usr/src/StockFinderImages:rw
-    env_file:
-      - .env
+  #   networks:
+  #     - postgres
+  #     - monitoring
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: '0.25'
+  #         memory: 256M
+  #       reservations:
+  #         cpus: '0.1'
+  #         memory: 128M
+  #     restart_policy:
+  #       condition: on-failure
+  #       delay: 60s
+  #       max_attempts: 3
+  #       window: 600s
+  #   env_file:
+  #     - .env
+
+  # aussar:
+
+  #   image: generic_script:latest
+  #   command: python3 check_shop.py Aussar
+
+  #   container_name: aussar
+
+  #   networks:
+  #     - postgres
+  #     - monitoring
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: '0.25'
+  #         memory: 256M
+  #       reservations:
+  #         cpus: '0.1'
+  #         memory: 128M
+  #     restart_policy:
+  #       condition: on-failure
+  #       delay: 60s
+  #       max_attempts: 3
+  #       window: 600s
+  #   env_file:
+  #     - .env
+
+  # ldlc:
+
+  #   image: generic_script:latest
+  #   command: python3 check_shop.py LDLC
+
+  #   container_name: ldlc
+
+  #   networks:
+  #     - postgres
+  #     - monitoring
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: '0.25'
+  #         memory: 256M
+  #       reservations:
+  #         cpus: '0.1'
+  #         memory: 128M
+  #     restart_policy:
+  #       condition: on-failure
+  #       delay: 60s
+  #       max_attempts: 3
+  #       window: 600s
+  #   env_file:
+  #     - .env
       
-  ldlc:
+  # speedler:
 
-    image: generic_script:latest
-    command: python3 check_shop.py LDLC
+  #   image: generic_script:latest
+  #   command: python3 check_shop.py Speedler
 
-    container_name: ldlc
+  #   container_name: speedler
 
-    networks:
-      - postgres
-      - monitoring
-    deploy:
-      resources:
-        limits:
-          cpus: '0.25'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
-          memory: 128M
-      restart_policy:
-        condition: on-failure
-        delay: 60s
-        max_attempts: 3
-        window: 600s
-    volumes:
-      - ${IMAGES_ROOT_FOLDER}:/usr/src/StockFinderImages:rw
-    env_file:
-      - .env
+  #   networks:
+  #     - postgres
+  #     - monitoring
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: '0.25'
+  #         memory: 256M
+  #       reservations:
+  #         cpus: '0.1'
+  #         memory: 128M
+  #     restart_policy:
+  #       condition: on-failure
+  #       delay: 60s
+  #       max_attempts: 3
+  #       window: 600s
+  #   env_file:
+  #     - .env
       
-  speedler:
 
-    image: generic_script:latest
-    command: python3 check_shop.py Speedler
+  # nvidia:
 
-    container_name: speedler
+  #   image: generic_script:latest
+  #   command: python3 check_shop.py 'nvidia'
 
-    networks:
-      - postgres
-      - monitoring
-    deploy:
-      resources:
-        limits:
-          cpus: '0.25'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
-          memory: 128M
-      restart_policy:
-        condition: on-failure
-        delay: 60s
-        max_attempts: 3
-        window: 600s
-    volumes:
-      - ${IMAGES_ROOT_FOLDER}:/usr/src/StockFinderImages:rw
-    env_file:
-      - .env
-      
-  versusgamers:
+  #   container_name: nvidia
 
-    image: generic_script:latest
-    command: python3 check_shop.py 'Versus Gamers'
-
-    container_name: versusgamers
-
-    networks:
-      - postgres
-      - monitoring
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 512M
-        reservations:
-          cpus: '0.1'
-          memory: 128M
-      restart_policy:
-        condition: on-failure
-        delay: 60s
-        max_attempts: 3
-        window: 600s
-    volumes:
-      - ${IMAGES_ROOT_FOLDER}:/usr/src/StockFinderImages:rw
-    env_file:
-      - .env
-
-  nvidia:
-
-    image: generic_script:latest
-    command: python3 check_shop.py 'nvidia'
-
-    container_name: nvidia
-
-    networks:
-      - postgres
-      - monitoring
-    deploy:
-      resources:
-        limits:
-          cpus: '0.25'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
-          memory: 128M
-      restart_policy:
-        condition: on-failure
-        delay: 60s
-        max_attempts: 3
-        window: 600s
-    # volumes:
-    #   - ${IMAGES_ROOT_FOLDER}:/usr/src/StockFinderImages:rw
-    env_file:
-      - .env
+  #   networks:
+  #     - postgres
+  #     - monitoring
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: '0.25'
+  #         memory: 256M
+  #       reservations:
+  #         cpus: '0.1'
+  #         memory: 128M
+  #     restart_policy:
+  #       condition: on-failure
+  #       delay: 60s
+  #       max_attempts: 3
+  #       window: 600s
+  #   env_file:
+  #     - .env

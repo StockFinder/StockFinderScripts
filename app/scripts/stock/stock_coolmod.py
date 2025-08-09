@@ -1,21 +1,22 @@
-import asyncio
-import random
+import re
 import time
-
+import random
+import asyncio
 import aiohttp
 import lxml.html
 
-import app.common.shops.urls.coolmod as coolmod_data
-import app.database_functions as database_functions
-import app.scripts.stock.database_handler as database_handler
-import app.shared.auxiliary.inputs as auxiliary_inputs
-import app.shared.auxiliary.requests_handler as requests_handler
-import app.shared.error_messages as error
-import app.shared.valid_messages as valid
-from app.shared.auxiliary.functions import parse_number
+import app.scripts.stock.database_functions as database_functions
+
+import app.scripts.common.functions as functions
+import app.scripts.common.inputs as auxiliary_inputs
+import app.scripts.common.requests_handler as requests_handler
+import app.scripts.common.error_messages as error
+import app.scripts.common.valid_messages as valid
+from app.scripts.common.functions import parse_number
 
 SHOP = "Coolmod"
 WEB = "https://www.coolmod.com"
+IMAGES_FOLDER = "/usr/src/app/images/coolmod"
 
 HEADERS = {
     "Host": "www.coolmod.com",
@@ -35,109 +36,113 @@ HEADERS = {
     "Cache-Control": "no-cache",
 }
 
+amd_pattern     = re.compile(r'RX\s*90[6-9]0')
+nvidia_pattern  = re.compile(r'RTX\s*50[6-9]0')
 
-async def scrape_data(logger, response, category):
-    shop_id = 3
-    coolmod_db_data = database_functions.perform_select_availabilities(
-        search_params={"shop_id": shop_id}, select_params={"code"}, distinct=True, as_dict=True, data_askey=True, key="code"
-    )
+def process_data(logger, products):
+    if len(products) > 0:
+      database_functions.update_insert_products(['name', 'price', 'url', 'image', 'shop_id', 'shop_name', 'brand'], products)
+      logger.info("Se han insertado nuevos datos")
 
-    products = response.xpath("//div[contains(@class,'productInfo')]")
-    next_page = response.xpath("//div[contains(@class,'infiniteloadercontainer')]//button")
-    next_page = next_page[len(next_page)-1].xpath("./@data-page")
-    try:
-        next_page = int(next_page[0])
-    except:
-        next_page = None
+    
+
+async def scrape_data(logger, response):
+
+    products  = response.xpath("//div[contains(@id,'list-category-product')]//article//figure//a")
+    if not products:
+        return []
 
     update_products = []
 
     for product in products:
-        code = product.xpath("./@id")
+        name = product.xpath("./@data-itemname")
+        if not name:
+            logger.warning(error.PRODUCT_NAME_NOT_FOUND)
+            continue
+        name = str(auxiliary_inputs.fix_name(name[0]))
+
+        is_amd    = False
+        is_nvidia = False
+        if nvidia_pattern.search(name):
+            brand = 'nvidia'
+            is_nvidia = True
+
+        if amd_pattern.search(name):
+            brand = 'amd'
+            is_amd = True
+
+        if not is_amd and not is_nvidia:
+            continue
+        
+        code = product.xpath("./@data-itemid")
         if not code:
             logger.warning(error.CODE_NOT_FOUND)
             continue
-        code = int(parse_number(code[0].replace("productPROD-", "")))
+        code = int(parse_number(code[0]))
 
-        price = product.xpath("./@data-price")
+        price = product.xpath("./@data-itemprice")
         if not price:
             logger.warning(error.PRODUCT_PRICE_NOT_FOUND)
             continue
         price = parse_number(price[0])
 
-        stock = product.xpath("(.//span[@class='stock on'])")
-        stock = True if stock else False
 
-        name = product.xpath(".//div[@class='productName']//div//div//a//text()")
-        if not name:
-            logger.warning(error.PRODUCT_NAME_NOT_FOUND)
-            continue
-
-        refurbished = False
-        if category == "Reaco":
-            category = name[0].split("-")
-            category = category[len(category) - 1]
-            category = auxiliary_inputs.fix_name_chars(category)
-            refurbished = True
-
-        name = auxiliary_inputs.fix_name(name[0])
-
-        url = product.xpath(".//div[@class='productName']//div//div//a/@href")
+        url = product.xpath("./@href")
         if not url:
             logger.warning(error.URL_NOT_FOUND)
             continue
         url = WEB + url[0]
 
-        json_product = {"url": url, "name": name, "code": code, "price": price, "stock": stock, "category": category, "refurbished": refurbished}
-        shop_data = {"shop_name": SHOP, "shop_db_data": coolmod_db_data, "shop_id": shop_id}
-        result, product_tuple = database_handler.add_product(logger, shop_data, json_product)
-        if result == False:
+        image = product.xpath(".//img/@src")
+        if not image:
+            logger.warning(error.PRODUCT_IMG_NOT_FOUND)
             continue
-        update_products.append(product_tuple)
+        image = image[0].split('?')[0]
+
+
+        product = (name, price, url, image, code, 'Coolmod', brand)
+        update_products.append(product)
         continue
 
-    return update_products, next_page
+    return update_products
 
 
-async def main(logger, category_selected=[]):
-    try:
-        conn = aiohttp.TCPConnector(limit=60)
-        timeout = aiohttp.ClientTimeout(total=30)
-        async with aiohttp.ClientSession(connector=conn, timeout=timeout, headers=HEADERS) as session:
-            for category in coolmod_data.urls:
-                if len(category_selected) > 0 and category not in category_selected:
-                    continue
-                elif (category == "GPU" or category == "CPU" or category == "Reaco") and len(category_selected) == 0:
-                    continue
+async def main(logger):
+  url = 'https://www.coolmod.com/tarjetas-graficas/?pagina=1'
+  try:
+    conn = aiohttp.TCPConnector(limit=60)
+    timeout = aiohttp.ClientTimeout(total=30)
+    async with aiohttp.ClientSession(connector=conn, timeout=timeout, headers=HEADERS) as session:
+        
+      current_page = 0
+      while True:
+          current_page += 1
 
-                url = coolmod_data.urls[category]
-                current_page = 1
-                update_products = []
-                while current_page:
+          response = await requests_handler.get(logger, session, url)
+          if not response:
+              continue
 
-                    response = await requests_handler.get(logger, session, url)
-                    if not response:
-                        continue
+          try:
+              response = lxml.html.fromstring(response)
+          except:
+              logger.error(error.parse_html(url))
+              continue
 
-                    try:
-                        response = lxml.html.fromstring(response)
-                    except:
-                        logger.error(error.parse_html(url))
-                        continue
+          products = await scrape_data(logger, response)
+          if len(products) == 0:
+              break
 
-                    products, next_page = await scrape_data(logger, response, category)
-                    logger.info(valid.actual_total_pages(current_page, next_page, url))
-                    
-                    url = url.replace(f"pagina={current_page}", f"pagina={next_page}")
-                    update_products.append(products)
-                    database_handler.process_data(logger, products)
+          next_page = current_page + 1
+          logger.info(valid.actual_total_pages(current_page, next_page, url))
+          
+          url = url.replace(f"pagina={current_page}", f"pagina={next_page}")
 
-                    if not next_page or current_page == next_page:
-                        break
-                    current_page += 1
+          products = await functions.download_save_images(logger, session, products, IMAGES_FOLDER)
+          process_data(logger, products)
 
-                    wait_time = random.randint(200, 500) / 1000
-                    time.sleep(wait_time)
+          wait_time = random.randint(200, 500) / 1000
+          time.sleep(wait_time)
 
-    except asyncio.exceptions.TimeoutError:
-        logger.error(error.TIMEOUT_ERROR)
+
+  except asyncio.exceptions.TimeoutError:
+      logger.error(error.TIMEOUT_ERROR)

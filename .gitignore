@@ -1,6 +1,6 @@
 # Custom cookies
 .env
-
+.vscode
 .history*
 .idea*
 
